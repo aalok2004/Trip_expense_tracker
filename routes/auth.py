@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 from passlib.context import CryptContext
 from database.connection import get_db
 from schemas.user_schema import UserCreate
+from services import user
 from services.user import create_user
 
 router = APIRouter(
@@ -73,12 +74,12 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(data: UserCreate):
 
-    db = get_db()
+    db=get_db()
 
-    # Check whether email already exists
-    existing_user = await db["users"].find_one(
-        {"email": data.email}
-    )
+    # Check if user already exists
+    existing_user = await db["users"].find_one({
+        "email": data.email
+    })
 
     if existing_user:
         raise HTTPException(
@@ -93,10 +94,10 @@ async def register(data: UserCreate):
         "password": hash_password(data.password)
     }
 
-    # Call user_service.py
-    user_id = await create_user(new_user)
+    # Insert into MongoDB
+    result = await db["users"].insert_one(new_user)
 
     return {
         "message": "User registered successfully",
-        "user_id": user_id
+        "user_id": str(result.inserted_id)
     }

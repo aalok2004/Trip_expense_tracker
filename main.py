@@ -5,6 +5,7 @@ from fastapi import FastAPI, Depends
 from pydantic import BaseModel
 from pymongo.asynchronous.database import AsyncDatabase
 from routes.auth import router as auth_router
+from routes.testDB import router as test_db
 from fastapi.middleware.cors import CORSMiddleware
 
 from database.connection import (
@@ -27,6 +28,7 @@ app = FastAPI(lifespan=lifespan)
 
 # Register your routes
 app.include_router(auth_router)
+app.include_router(test_db)
 
 app.add_middleware(
     CORSMiddleware,

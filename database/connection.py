@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+MONGODB_URI = os.getenv("MONGODB_URI")
 DATABASE_NAME = os.getenv("DATABASE_NAME")
 
 
@@ -21,7 +21,7 @@ db_instance = Database()
 
 async def connect_to_mongo():
     try:
-        db_instance.client = AsyncMongoClient(MONGODB_URL)
+        db_instance.client = AsyncMongoClient(MONGODB_URI)
         db_instance.db = db_instance.client[DATABASE_NAME]
 
         await db_instance.client.admin.command("ping")
