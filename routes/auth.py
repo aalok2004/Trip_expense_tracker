@@ -5,11 +5,16 @@ from database.connection import get_db
 from schemas.user_schema import UserCreate
 from services import user
 from services.user import create_user
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from services.jwt_services import create_access_token, verify_access_token
 
 router = APIRouter(
     prefix="/auth",      # Adds /auth before all routes in this file
     tags=["Auth"]        # Groups endpoints cleanly in /docs
 )
+
+security = HTTPBearer()
 
 # Setup password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -31,8 +36,31 @@ async def login(data: LoginRequest):
     
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+        # Verify password hash
+    if not verify_password(data.password, user["password"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
         
-    return {"message": "Login successful"}
+        # Generate JWT
+    access_token = create_access_token({
+       "sub": str(user["_id"]),
+       "email": user["email"],
+       "name": user["name"]
+    })
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": str(user["_id"]),
+            "name": user["name"],
+            "email": user["email"]
+        },
+        "message": "Login successful"
+    }
 
 
 # Helper functions
@@ -41,35 +69,6 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
-
-
-# # Register Endpoint -> POST /auth/register
-# @router.post("/register", status_code=status.HTTP_201_CREATED)
-# async def register(data: RegisterRequest):
-#     db = get_db()
-    
-#     # 1. Check if email is already registered
-#     existing_user = await db["users"].find_one({"email": data.email})
-#     if existing_user:
-#         raise HTTPException(
-#             status_code=status.HTTP_400_BAD_REQUEST,
-#             detail="Email is already registered"
-#         )
-    
-#     # 2. Hash the password and prepare user document
-#     new_user = {
-#         "name": data.name,
-#         "email": data.email,
-#         "password": hash_password(data.password)
-#     }
-    
-#     # 3. Insert into MongoDB
-#     result = await db["users"].insert_one(new_user)
-    
-#     return {
-#         "message": "User registered successfully",
-#         "user_id": str(result)
-#     }
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(data: UserCreate):
@@ -97,7 +96,21 @@ async def register(data: UserCreate):
     # Insert into MongoDB
     result = await db["users"].insert_one(new_user)
 
+        # Generate JWT
+    access_token = create_access_token({
+       "sub": str(result.inserted_id),
+       "email": new_user["email"],
+       "name": new_user["name"]
+    })
+
     return {
-        "message": "User registered successfully",
-        "user_id": str(result.inserted_id)
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": str(result.inserted_id),
+            "name": new_user["name"],
+            "email": new_user["email"]
+        },
+        "message": "User registered successfully"
     }
+
