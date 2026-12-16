@@ -114,3 +114,23 @@ async def register(data: UserCreate):
         "message": "User registered successfully"
     }
 
+
+@router.get("/me")
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    token = credentials.credentials
+
+    payload = verify_access_token(token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
+
+    return {
+        "user_id": payload.get("sub"),
+        "email": payload.get("email"),
+        "name": payload.get("name")
+    }   
